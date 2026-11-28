@@ -18,6 +18,12 @@ final class OverlayWindow: UIWindow {
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         let v = super.hitTest(point, with: event)
         if takesAllTouches { return v }
+        // The whole pill, plus a little around it, belongs to the button. Returning the button itself (not
+        // whichever of its inner views was hit) means a tap anywhere on it opens the report, not only on the text.
+        if let c = rootViewController as? OverlayController, !c.button.isHidden, c.button.alpha > 0.01 {
+            let p = convert(point, to: c.view)
+            if c.button.frame.insetBy(dx: -8, dy: -8).contains(p) { return c.button }
+        }
         return v === rootViewController?.view ? nil : v
     }
 }
@@ -30,7 +36,7 @@ final class OverlayController: UIViewController {
         var c = UIButton.Configuration.filled()
         c.title = "Report"; c.image = UIImage(systemName: "sparkle"); c.imagePadding = 6; c.cornerStyle = .capsule
         c.baseBackgroundColor = UIColor(red: 0.055, green: 0.102, blue: 0.239, alpha: 1); c.baseForegroundColor = .white
-        c.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 14, bottom: 8, trailing: 14)
+        c.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16) // 44pt tall: Apple's minimum tap size
         button.configuration = c
         button.layer.shadowColor = UIColor.black.cgColor; button.layer.shadowOpacity = 0.25; button.layer.shadowRadius = 8; button.layer.shadowOffset = CGSize(width: 0, height: 3)
         button.addTarget(self, action: #selector(tap), for: .touchUpInside)
@@ -42,7 +48,8 @@ final class OverlayController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         if button.frame == .zero {
-            button.sizeToFit()
+            button.frame.size = button.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
+            button.frame.size.height = max(button.frame.height, 44)
             let g = view.safeAreaLayoutGuide.layoutFrame
             button.frame.origin = CGPoint(x: g.maxX - button.bounds.width - 16, y: g.maxY - button.bounds.height - 16)
         }
