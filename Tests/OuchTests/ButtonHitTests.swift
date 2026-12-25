@@ -1,7 +1,7 @@
 #if os(iOS)
 import XCTest
 import UIKit
-@testable import AstraTest
+@testable import Ouch
 
 /// The floating Report button opens the report wherever it's tapped, not only on its text.
 final class ButtonHitTests: XCTestCase {

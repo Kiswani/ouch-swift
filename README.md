@@ -1,26 +1,26 @@
-# AstraTest for iOS and macOS
+# Ouch for iOS and macOS
 
-In-app bug reporting for Astra Test. Testers shake the device, press ⇧⌥R on the Mac, or use a "Report a problem" item; point at what's wrong and say it in their own words. Reports arrive with a screenshot, recent requests, log lines and device details.
+In-app bug reporting for Ouch. Testers shake the device, press ⇧⌥R on the Mac, or use a "Report a problem" item; point at what's wrong and say it in their own words. Reports arrive with a screenshot, recent requests, log lines and device details.
 
 ## Install
 
 Swift Package Manager, **app target only** (never widgets, share, notification service or other extensions):
 
 ```swift
-.package(url: "https://github.com/Kiswani/astra-test-swift", from: "0.2.0")
+.package(url: "https://github.com/Kiswani/ouch-swift", from: "0.3.0")
 ```
 
-In Xcode: File › Add Package Dependencies, paste the URL, "Up to Next Major". To use a local checkout instead: File › Add Package Dependencies › Add Local…, or `.package(path: "../AstraTest/sdks/apple")`.
+In Xcode: File › Add Package Dependencies, paste the URL, "Up to Next Major". To use a local checkout instead: File › Add Package Dependencies › Add Local…, or `.package(path: "../Ouch/sdks/apple")`.
 
 ## Start it in test builds only
 
 ```swift
-import AstraTest
+import Ouch
 
 @main
 struct MyApp: App {
     init() {
-        AstraTest.start(key: "pk_test_…", enabledIn: .testBuilds)
+        Ouch.start(key: "pk_test_…", enabledIn: .testBuilds)
     }
     var body: some Scene { WindowGroup { ContentView() } }
 }
@@ -34,13 +34,13 @@ struct MyApp: App {
 
 Use this rather than your own check. `AppTransaction.environment` alone doesn't always say sandbox on TestFlight iPhone builds.
 
-`start` prints one line saying what it decided: `[AstraTest] Running (TestFlight build).` or `[AstraTest] Not running: App Store build…`. In code: `AstraTest.isRunning`, `AstraTest.status`, `AstraTest.updateAvailable` (set when a newer SDK is out) and the `AstraTest.statusDidChange` notification. Show it to testers, for example in Settings › About:
+`start` prints one line saying what it decided: `[Ouch] Running (TestFlight build).` or `[Ouch] Not running: App Store build…`. In code: `Ouch.isRunning`, `Ouch.status`, `Ouch.updateAvailable` (set when a newer SDK is out) and the `Ouch.statusDidChange` notification. Show it to testers, for example in Settings › About:
 
 ```swift
-Section("About") { AstraTestStatus() }
+Section("About") { OuchStatus() }
 ```
 
-It also shows "Update available" when Astra Test has a newer SDK than the app's.
+It also shows "Update available" when Ouch has a newer SDK than the app's.
 
 ## A visible way to report
 
@@ -48,18 +48,18 @@ The floating Report button shows for test keys unless you pass `showButton: fals
 
 ```swift
 // iOS: a Settings row
-Button("Report a problem") { AstraTest.showReport() }
+Button("Report a problem") { Ouch.showReport() }
 
 // macOS: the Help menu
-.commands { CommandGroup(after: .help) { Button("Report a Problem…") { AstraTest.showReport() } } }
+.commands { CommandGroup(after: .help) { Button("Report a Problem…") { Ouch.showReport() } } }
 ```
 
-Shake (iOS and iPadOS, including SwiftUI-lifecycle apps) and ⇧⌥R (macOS) also open it. Hide your entries when `AstraTest.isRunning` is false.
+Shake (iOS and iPadOS, including SwiftUI-lifecycle apps) and ⇧⌥R (macOS) also open it. Hide your entries when `Ouch.isRunning` is false.
 
 ## Who sent it
 
 ```swift
-AstraTest.identify(id: user.id, email: user.email, name: user.name)
+Ouch.identify(id: user.id, email: user.email, name: user.name)
 ```
 
 Call it when sign-in completes and when the account changes. At launch, accounts may still be restoring.
@@ -67,7 +67,7 @@ Call it when sign-in completes and when the account changes. At launch, accounts
 ## Privacy
 
 - Secure text fields are always blacked out in screenshots.
-- SwiftUI: `.astraPrivate()` on any view. UIKit/AppKit: `view.astraPrivate = true`.
+- SwiftUI: `.ouchPrivate()` on any view. UIKit/AppKit: `view.ouchPrivate = true`.
 - `excludeHosts: ["gmail.googleapis.com"]`: those requests are neither recorded nor routed through the SDK (subdomains included).
 - `captureNetwork: false` and `captureLogs: false` turn those off entirely.
 
@@ -75,7 +75,7 @@ For apps with email, messages, health, finance or restricted Google scopes, cons
 
 ## How capture works
 
-- **Network:** a `URLProtocol`, plus swizzled `URLSessionConfiguration.default` and `.ephemeral`, so `URLSession.shared`, Alamofire and most clients are recorded: method, URL without the query string, status and timing, never bodies. For a configuration you build yourself, call `AstraTest.instrument(config)` before creating the session.
+- **Network:** a `URLProtocol`, plus swizzled `URLSessionConfiguration.default` and `.ephemeral`, so `URLSession.shared`, Alamofire and most clients are recorded: method, URL without the query string, status and timing, never bodies. For a configuration you build yourself, call `Ouch.instrument(config)` before creating the session.
 - **Logs:** stdout and stderr (`print`, `NSLog`) are mirrored into a ring buffer; your app's own output is unchanged.
 - **Screenshot:** the app's key window, with private views blacked out.
 - Version and build come from `CFBundleShortVersionString` and `CFBundleVersion`.
@@ -87,6 +87,6 @@ For apps with email, messages, health, finance or restricted Google scopes, cons
 - [ ] A visible "Report a problem" entry, plus shake / ⇧⌥R
 - [ ] `identify()` after sign-in
 - [ ] Not in app extensions
-- [ ] A test report sent from a TestFlight build and seen in Astra Test
+- [ ] A test report sent from a TestFlight build and seen in Ouch
 
-`Demo/` is a SwiftUI checkout app (`xcodegen generate`, then run on a simulator; `-astraOpen` opens the sheet, `-astraSend` sends a report).
+`Demo/` is a SwiftUI checkout app (`xcodegen generate`, then run on a simulator; `-ouchOpen` opens the sheet, `-ouchSend` sends a report).

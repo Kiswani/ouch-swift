@@ -43,8 +43,8 @@ enum Device {
         return ""
         #endif
     }
-    static var appVersion: String? { AstraTest.options.appVersion ?? Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String }
-    static var build: String? { AstraTest.options.build ?? Bundle.main.infoDictionary?["CFBundleVersion"] as? String }
+    static var appVersion: String? { Ouch.options.appVersion ?? Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String }
+    static var build: String? { Ouch.options.build ?? Bundle.main.infoDictionary?["CFBundleVersion"] as? String }
     static var appName: String { (Bundle.main.infoDictionary?["CFBundleDisplayName"] ?? Bundle.main.infoDictionary?["CFBundleName"]) as? String ?? "App" }
 }
 
@@ -52,17 +52,17 @@ enum Sender {
     struct ApiError: LocalizedError { let message: String; var errorDescription: String? { message } }
 
     static func announceBuild() {
-        guard let key = AstraTest.key, let version = Device.appVersion else { return }
+        guard let key = Ouch.key, let version = Device.appVersion else { return }
         post("/v1/builds", ["key": key, "platform": Device.platform, "version": version, "build": Device.build ?? "",
-                            "sdk": "apple", "sdkVersion": AstraTest.version]) { result in
+                            "sdk": "apple", "sdkVersion": Ouch.version]) { result in
             guard case .success(let json) = result, let latest = json["latest"] as? [String: Any],
-                  let v = latest["version"] as? String, isOlder(AstraTest.version, than: v) else { return }
+                  let v = latest["version"] as? String, isOlder(Ouch.version, than: v) else { return }
             let urgent = (latest["urgent"] as? Bool) == true
             DispatchQueue.main.async {
-                AstraTest.updateAvailable = "\(v)\(urgent ? " (important)" : "") · \(latest["notes"] as? String ?? "")"
-                NotificationCenter.default.post(name: AstraTest.statusDidChange, object: nil)
+                Ouch.updateAvailable = "\(v)\(urgent ? " (important)" : "") · \(latest["notes"] as? String ?? "")"
+                NotificationCenter.default.post(name: Ouch.statusDidChange, object: nil)
             }
-            print("[AstraTest] \(urgent ? "Important update" : "Update available"): AstraTest \(v) (this app has \(AstraTest.version)). \(latest["notes"] as? String ?? "") \(latest["upgrade"] as? String ?? "")")
+            print("[Ouch] \(urgent ? "Important update" : "Update available"): Ouch \(v) (this app has \(Ouch.version)). \(latest["notes"] as? String ?? "") \(latest["upgrade"] as? String ?? "")")
         }
     }
 
@@ -76,13 +76,13 @@ enum Sender {
     }
 
     static func payload(description: String, severity: String?, element: PickedElement?, screenshot: Data?) -> [String: Any] {
-        var page: [String: Any] = ["url": "app://\(Device.appName)/\(AstraTest.screenName ?? Presenter.currentScreen() ?? "")", "title": AstraTest.screenName ?? Presenter.currentScreen() ?? Device.appName]
+        var page: [String: Any] = ["url": "app://\(Device.appName)/\(Ouch.screenName ?? Presenter.currentScreen() ?? "")", "title": Ouch.screenName ?? Presenter.currentScreen() ?? Device.appName]
         if let e = element { page["selector"] = e.selector; if let t = e.text { page["selectorText"] = String(t.prefix(120)) } }
         var device: [String: Any] = ["platform": Device.platform, "os": Device.os, "browser": Device.model, "viewport": Device.screen, "locale": Locale.preferredLanguages.first ?? Locale.current.identifier]
         if let v = Device.appVersion { device["appVersion"] = v }
         if let b = Device.build { device["build"] = b }
         var body: [String: Any] = [
-            "key": AstraTest.key ?? "",
+            "key": Ouch.key ?? "",
             "description": description,
             "page": page,
             "device": device,
@@ -90,13 +90,13 @@ enum Sender {
             "network": NetworkCapture.calls.all().suffix(60).map { ["method": $0.method, "url": $0.url, "status": $0.status, "durationMs": $0.durationMs, "at": $0.at] },
         ]
         if let severity { body["severity"] = severity }
-        if !AstraTest.reporter.isEmpty { body["reporter"] = AstraTest.reporter }
-        if let t = AstraTest.testCase { body["testCaseRef"] = t }
+        if !Ouch.reporter.isEmpty { body["reporter"] = Ouch.reporter }
+        if let t = Ouch.testCase { body["testCaseRef"] = t }
         if let s = screenshot { body["screenshot"] = "data:image/jpeg;base64," + s.base64EncodedString() }
         return body
     }
 
-    static func send(description: String, severity: String?, element: PickedElement?, screenshot: Data?, completion: @escaping (Result<AstraTest.SentReport, Error>) -> Void) {
+    static func send(description: String, severity: String?, element: PickedElement?, screenshot: Data?, completion: @escaping (Result<Ouch.SentReport, Error>) -> Void) {
         DispatchQueue.main.async {
             let body = payload(description: description, severity: severity, element: element, screenshot: screenshot)
             post("/v1/reports", body) { result in
@@ -116,8 +116,8 @@ enum Sender {
     }
 
     static func post(_ path: String, _ body: [String: Any], completion: @escaping (Result<[String: Any], Error>) -> Void) {
-        guard AstraTest.key != nil, let data = try? JSONSerialization.data(withJSONObject: body) else { return }
-        var r = URLRequest(url: AstraTest.options.host.appendingPathComponent(path))
+        guard Ouch.key != nil, let data = try? JSONSerialization.data(withJSONObject: body) else { return }
+        var r = URLRequest(url: Ouch.options.host.appendingPathComponent(path))
         r.httpMethod = "POST"
         r.setValue("application/json", forHTTPHeaderField: "content-type")
         r.httpBody = data

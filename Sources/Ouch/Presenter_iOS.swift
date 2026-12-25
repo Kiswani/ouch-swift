@@ -6,7 +6,7 @@ import ObjectiveC
 private var privateKey: UInt8 = 0
 public extension UIView {
     /// Blacked out in report screenshots. Password fields are always hidden.
-    var astraPrivate: Bool {
+    var ouchPrivate: Bool {
         get { (objc_getAssociatedObject(self, &privateKey) as? Bool) ?? false }
         set { objc_setAssociatedObject(self, &privateKey, newValue, .OBJC_ASSOCIATION_RETAIN_NONATOMIC) }
     }
@@ -117,7 +117,7 @@ enum Presenter {
     }
 
     static func showReport() {
-        guard AstraTest.started else { return }
+        guard Ouch.started else { return }
         if overlay == nil { attach() }
         guard let overlay, let root = overlay.rootViewController, root.presentedViewController == nil else { return }
         let m = model ?? ReportModel(screenshot: Screenshot.capture())
@@ -164,7 +164,7 @@ enum Presenter {
 
     /// Wraps UIWindow's motionEnded so a shake opens the report, then hands the event on unchanged.
     /// The original implementation is called with its own selector: UIResponder's default forwards
-    /// `_cmd` up the responder chain, so calling it under a swizzled name (astra_motionEnded) sends an
+    /// `_cmd` up the responder chain, so calling it under a swizzled name (ouch_motionEnded) sends an
     /// unknown selector to UIWindowScene and crashes.
     private static var shakeInstalled = false
     private static func swizzleShake() {
@@ -177,7 +177,7 @@ enum Presenter {
         let previous = unsafeBitCast(method_getImplementation(method), to: Fn.self)
         let block: @convention(block) (AnyObject, Int, UIEvent?) -> Void = { window, motion, event in
             if motion == UIEvent.EventSubtype.motionShake.rawValue, !(window is OverlayWindow) {
-                AstraTest.showReport()
+                Ouch.showReport()
             }
             previous(window, sel, motion, event)
         }
@@ -260,7 +260,7 @@ enum Screenshot {
     }
     static func privateViews(in v: UIView) -> [UIView] {
         if v.isHidden || v.alpha < 0.01 { return [] }
-        if v.astraPrivate || (v as? UITextField)?.isSecureTextEntry == true { return [v] }
+        if v.ouchPrivate || (v as? UITextField)?.isSecureTextEntry == true { return [v] }
         return v.subviews.flatMap { privateViews(in: $0) }
     }
 }

@@ -6,7 +6,7 @@ final class ReportModel: ObservableObject {
     @Published var element: PickedElement?
     @Published var sending = false
     @Published var error: String?
-    @Published var sent: AstraTest.SentReport?
+    @Published var sent: Ouch.SentReport?
     let screenshot: Data?
     var onPick: (() -> Void)?
     var onClose: (() -> Void)?

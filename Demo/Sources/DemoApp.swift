@@ -1,40 +1,40 @@
 import SwiftUI
-import AstraTest
+import Ouch
 
 @main
 struct DemoApp: App {
     init() {
-        AstraTest.start(key: ProcessInfo.processInfo.environment["ASTRA_KEY"] ?? "pk_test_f2463b056a52fafa6684fe6e",
+        Ouch.start(key: ProcessInfo.processInfo.environment["OUCH_KEY"] ?? "pk_test_f2463b056a52fafa6684fe6e",
                         enabledIn: .testBuilds,
                         options: .init(excludeHosts: ["example.com"]))
-        AstraTest.setScreen("Checkout")
+        Ouch.setScreen("Checkout")
     }
     var body: some Scene {
         WindowGroup("Checkout") {
             CheckoutView()
                 .onAppear {
                     // In a real app, call identify once sign-in completes.
-                    AstraTest.identify(email: "sdk-e2e@astratest.dev", name: "Apple demo")
+                    Ouch.identify(email: "sdk-e2e@ouch.dev", name: "Apple demo")
                     let args = ProcessInfo.processInfo.arguments
-                    if args.contains("-astraOpen") {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { AstraTest.showReport() }
+                    if args.contains("-ouchOpen") {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { Ouch.showReport() }
                     }
                     #if os(iOS)
-                    if args.contains("-astraShake") {
+                    if args.contains("-ouchShake") {
                         // Same path as a real shake: UIKit calls motionEnded on the key window.
                         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
                             let w = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
                             w?.motionEnded(.motionShake, with: nil)
-                            print("ASTRA_SHOOK")
+                            print("OUCH_SHOOK")
                         }
                     }
                     #endif
-                    if args.contains("-astraSend") {
+                    if args.contains("-ouchSend") {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
-                            AstraTest.send(description: "Apple SDK 0.2 check: the card number row should be blacked out in this screenshot.") { r in
+                            Ouch.send(description: "Apple SDK 0.2 check: the card number row should be blacked out in this screenshot.") { r in
                                 switch r {
-                                case .success(let s): print("ASTRA_SENT \(s.ref)")
-                                case .failure(let e): print("ASTRA_FAILED \(e.localizedDescription)")
+                                case .success(let s): print("OUCH_SENT \(s.ref)")
+                                case .failure(let e): print("OUCH_FAILED \(e.localizedDescription)")
                                 }
                             }
                         }
@@ -43,7 +43,7 @@ struct DemoApp: App {
         }
         #if os(macOS)
         .commands {
-            CommandGroup(after: .help) { Button("Report a Problem…") { AstraTest.showReport() } }
+            CommandGroup(after: .help) { Button("Report a Problem…") { Ouch.showReport() } }
         }
         #endif
     }
@@ -59,19 +59,19 @@ struct CheckoutView: View {
             HStack { Text("Single-origin beans"); Spacer(); Text("AED 65.00") }
             HStack { Text("Card"); Spacer(); Text("4242 4242 4242 4242") }
                 .padding(10).background(Color.yellow.opacity(0.3))
-                .astraPrivate()
+                .ouchPrivate()
             TextField("Promo code", text: $code).textFieldStyle(.roundedBorder)
             SecureField("Password", text: $password).textFieldStyle(.roundedBorder)
             HStack { Text("Total").bold(); Spacer(); Text("AED 304.80").bold() }
             Button("Pay AED 304.80") { print("Pay tapped; total still 304.80") }.buttonStyle(.borderedProminent)
-            Button("Report a problem") { AstraTest.showReport() }
+            Button("Report a problem") { Ouch.showReport() }
             Spacer()
-            AstraTestStatus()
+            OuchStatus()
         }
         .padding(24)
         .task {
             // One request that's recorded and one to an excluded host that isn't.
-            _ = try? await URLSession.shared.data(from: URL(string: "https://astratest.dev/v1/health")!)
+            _ = try? await URLSession.shared.data(from: URL(string: "https://ouch.dev/v1/health")!)
             _ = try? await URLSession.shared.data(from: URL(string: "https://example.com/api/promo?code=WELCOME20")!)
         }
     }

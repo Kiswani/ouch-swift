@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "AstraTest",
+    name: "Ouch",
     platforms: [.iOS(.v15), .macOS(.v12)],
-    products: [.library(name: "AstraTest", targets: ["AstraTest"])],
+    products: [.library(name: "Ouch", targets: ["Ouch"])],
     targets: [
-        .target(name: "AstraTest", path: "Sources/AstraTest"),
-        .testTarget(name: "AstraTestTests", dependencies: ["AstraTest"], path: "Tests/AstraTestTests"),
+        .target(name: "Ouch", path: "Sources/Ouch"),
+        .testTarget(name: "OuchTests", dependencies: ["Ouch"], path: "Tests/OuchTests"),
     ]
 )

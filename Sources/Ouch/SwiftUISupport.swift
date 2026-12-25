@@ -7,7 +7,7 @@ private struct PrivateMarker: UIViewRepresentable {
         let v = UIView()
         v.backgroundColor = .clear
         v.isUserInteractionEnabled = false
-        v.astraPrivate = true
+        v.ouchPrivate = true
         return v
     }
     func updateUIView(_ uiView: UIView, context: Context) {}
@@ -20,7 +20,7 @@ private final class PrivateNSView: NSView {
 private struct PrivateMarker: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
         let v = PrivateNSView()
-        v.astraPrivate = true
+        v.ouchPrivate = true
         return v
     }
     func updateNSView(_ nsView: NSView, context: Context) {}
@@ -30,39 +30,39 @@ private struct PrivateMarker: NSViewRepresentable {
 public extension View {
     /// Blacks this view out in report screenshots, for example a message body or an account number.
     /// Secure fields are always hidden; use this for anything else private.
-    func astraPrivate(_ isPrivate: Bool = true) -> some View {
+    func ouchPrivate(_ isPrivate: Bool = true) -> some View {
         overlay(Group { if isPrivate { PrivateMarker().allowsHitTesting(false).accessibilityHidden(true) } })
     }
 }
 
-/// Shows whether Astra Test is running and why, for a test-build Settings or About screen.
+/// Shows whether Ouch is running and why, for a test-build Settings or About screen.
 ///
 /// ```swift
-/// Section("About") { AstraTestStatus() }
+/// Section("About") { OuchStatus() }
 /// ```
-public struct AstraTestStatus: View {
-    @State private var running = AstraTest.isRunning
-    @State private var status = AstraTest.status
-    @State private var update = AstraTest.updateAvailable
+public struct OuchStatus: View {
+    @State private var running = Ouch.isRunning
+    @State private var status = Ouch.status
+    @State private var update = Ouch.updateAvailable
 
     public init() {}
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Text("Astra Test")
+                Text("Ouch")
                 Spacer()
                 Text(running ? "On" : "Off").foregroundColor(running ? .green : .secondary)
             }
             Text(status).font(.caption).foregroundColor(.secondary)
             if let update {
-                Text("Update available: AstraTest \(update)").font(.caption).foregroundColor(.orange)
+                Text("Update available: Ouch \(update)").font(.caption).foregroundColor(.orange)
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: AstraTest.statusDidChange).receive(on: RunLoop.main)) { _ in
-            running = AstraTest.isRunning
-            status = AstraTest.status
-            update = AstraTest.updateAvailable
+        .onReceive(NotificationCenter.default.publisher(for: Ouch.statusDidChange).receive(on: RunLoop.main)) { _ in
+            running = Ouch.isRunning
+            status = Ouch.status
+            update = Ouch.updateAvailable
         }
     }
 }

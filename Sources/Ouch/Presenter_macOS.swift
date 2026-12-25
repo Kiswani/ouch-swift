@@ -6,21 +6,21 @@ import ObjectiveC
 private var privateKey: UInt8 = 0
 public extension NSView {
     /// Blacked out in report screenshots. Secure text fields are always hidden.
-    var astraPrivate: Bool {
+    var ouchPrivate: Bool {
         get { (objc_getAssociatedObject(self, &privateKey) as? Bool) ?? false }
         set { objc_setAssociatedObject(self, &privateKey, newValue, .OBJC_ASSOCIATION_RETAIN_NONATOMIC) }
     }
 }
 
-/// Panels Astra Test owns, so they're never mistaken for the app's own window.
-final class AstraPanel: NSPanel {
+/// Panels Ouch owns, so they're never mistaken for the app's own window.
+final class OuchPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 }
 
 enum Presenter {
     static var model: ReportModel?
-    static var sheet: AstraPanel?
-    static var button: AstraPanel?
+    static var sheet: OuchPanel?
+    static var button: OuchPanel?
     static var target: NSWindow?
     static var monitor: Any?
 
@@ -36,7 +36,7 @@ enum Presenter {
     }
 
     static func appWindow() -> NSWindow? {
-        let ok: (NSWindow) -> Bool = { !($0 is AstraPanel) && $0.isVisible && $0.contentView != nil }
+        let ok: (NSWindow) -> Bool = { !($0 is OuchPanel) && $0.isVisible && $0.contentView != nil }
         if let k = NSApplication.shared.keyWindow, ok(k) { return k }
         if let m = NSApplication.shared.mainWindow, ok(m) { return m }
         return NSApplication.shared.orderedWindows.first(where: ok)
@@ -49,7 +49,7 @@ enum Presenter {
 
     private static func showFloatingButton() {
         guard button == nil else { return }
-        let p = AstraPanel(contentRect: NSRect(x: 0, y: 0, width: 104, height: 34), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        let p = OuchPanel(contentRect: NSRect(x: 0, y: 0, width: 104, height: 34), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.isFloatingPanel = true; p.level = .floating; p.backgroundColor = .clear; p.isOpaque = false; p.hasShadow = true
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         p.isMovableByWindowBackground = true
@@ -60,14 +60,14 @@ enum Presenter {
     }
 
     static func showReport() {
-        guard AstraTest.started else { return }
+        guard Ouch.started else { return }
         if let s = sheet { s.makeKeyAndOrderFront(nil); return }
         target = appWindow()
         let m = model ?? ReportModel(screenshot: Screenshot.capture(target))
         model = m
         m.onClose = { close() }
         m.onPick = { pick() }
-        let p = AstraPanel(contentRect: NSRect(x: 0, y: 0, width: 420, height: 440), styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+        let p = OuchPanel(contentRect: NSRect(x: 0, y: 0, width: 420, height: 440), styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         p.titleVisibility = .hidden; p.titlebarAppearsTransparent = true; p.level = .floating; p.isReleasedWhenClosed = false
         p.contentView = NSHostingView(rootView: ReportView(model: m).frame(width: 420, height: 420))
         if let t = target { let f = t.frame; p.setFrameOrigin(NSPoint(x: f.midX - 210, y: f.midY - 220)) } else { p.center() }
@@ -82,7 +82,7 @@ enum Presenter {
     static func pick() {
         guard let t = target ?? appWindow(), let content = t.contentView else { return }
         sheet?.orderOut(nil)
-        let o = AstraPanel(contentRect: t.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        let o = OuchPanel(contentRect: t.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         o.level = .floating; o.backgroundColor = NSColor.black.withAlphaComponent(0.12); o.isOpaque = false; o.ignoresMouseEvents = false
         let v = PickNSView(frame: NSRect(origin: .zero, size: t.frame.size))
         v.onPick = { pointInOverlay in
@@ -102,13 +102,13 @@ enum Presenter {
 final class Closer: NSObject, NSWindowDelegate {
     static let shared = Closer()
     func windowWillClose(_ notification: Notification) {
-        if (notification.object as? AstraPanel) === Presenter.sheet { Presenter.sheet = nil; Presenter.model = nil }
+        if (notification.object as? OuchPanel) === Presenter.sheet { Presenter.sheet = nil; Presenter.model = nil }
     }
 }
 
 struct FloatingButton: View {
     var body: some View {
-        Button(action: { AstraTest.showReport() }) {
+        Button(action: { Ouch.showReport() }) {
             Label("Report", systemImage: "sparkle").font(.system(size: 13, weight: .semibold)).foregroundColor(.white)
                 .padding(.horizontal, 14).padding(.vertical, 8)
                 .background(Capsule().fill(Color(red: 0.055, green: 0.102, blue: 0.239)))
@@ -174,7 +174,7 @@ enum Screenshot {
     }
     static func privateViews(in v: NSView) -> [NSView] {
         if v.isHidden || v.alphaValue < 0.01 { return [] }
-        if v.astraPrivate || v is NSSecureTextField { return [v] }
+        if v.ouchPrivate || v is NSSecureTextField { return [v] }
         return v.subviews.flatMap { privateViews(in: $0) }
     }
 }

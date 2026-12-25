@@ -1,19 +1,19 @@
 import Foundation
 
-/// Astra Test for iOS and macOS.
+/// Ouch for iOS and macOS.
 ///
 /// ```swift
-/// AstraTest.start(key: "pk_test_…", enabledIn: .testBuilds)   // on in Xcode, Simulator and TestFlight; off in App Store builds
-/// AstraTest.identify(id: user.id, email: user.email, name: user.name)   // after sign-in completes
+/// Ouch.start(key: "pk_test_…", enabledIn: .testBuilds)   // on in Xcode, Simulator and TestFlight; off in App Store builds
+/// Ouch.identify(id: user.id, email: user.email, name: user.name)   // after sign-in completes
 /// ```
 ///
 /// Testers press the Report button (or shake the device, or ⇧⌥R on the Mac), point at what's wrong and say it
 /// in their own words. The SDK attaches a screenshot, recent network requests, log lines and device details.
-public enum AstraTest {
+public enum Ouch {
     /// This SDK's version.
-    public static let version = "0.2.3"
+    public static let version = "0.3.0"
 
-    /// Which builds Astra Test runs in.
+    /// Which builds Ouch runs in.
     public enum Builds: Sendable {
         /// Every build, including App Store builds (for Live feedback from real users).
         case all
@@ -21,14 +21,14 @@ public enum AstraTest {
         case testBuilds
     }
 
-    /// True once Astra Test is running in this copy of the app.
+    /// True once Ouch is running in this copy of the app.
     public private(set) static var isRunning = false
     /// Why it is or isn't running, e.g. "Running (TestFlight build)." Also printed to the console when `start` decides.
-    public private(set) static var status = "Not started. Call AstraTest.start(key:)."
-    /// Set when Astra Test has a newer SDK than this one, e.g. "0.2.2 · Shake no longer crashes…". Shown by `AstraTestStatus`.
+    public private(set) static var status = "Not started. Call Ouch.start(key:)."
+    /// Set when Ouch has a newer SDK than this one, e.g. "0.2.2 · Shake no longer crashes…". Shown by `OuchStatus`.
     public internal(set) static var updateAvailable: String?
     /// Posted when `isRunning`, `status` or `updateAvailable` changes.
-    public static let statusDidChange = Notification.Name("AstraTestStatusDidChange")
+    public static let statusDidChange = Notification.Name("OuchStatusDidChange")
     public struct Options {
         /// Your app's version. Defaults to `CFBundleShortVersionString`.
         public var appVersion: String?
@@ -47,19 +47,19 @@ public enum AstraTest {
         public var excludeHosts: [String] = []
         /// With `enabledIn: .testBuilds`: `true` or `false` decides instead of detecting, e.g. from a `TESTFLIGHT` compile flag.
         public var testBuild: Bool?
-        /// Where reports are sent. Defaults to `https://astratest.dev`.
-        public var host: URL = URL(string: "https://astratest.dev")!
+        /// Where reports are sent. Defaults to `https://ouch.dev`.
+        public var host: URL = URL(string: "https://ouch.dev")!
 
         public init(appVersion: String? = nil, build: String? = nil, showButton: Bool? = nil, shakeToReport: Bool = true,
                     captureNetwork: Bool = true, captureLogs: Bool = true, excludeHosts: [String] = [], testBuild: Bool? = nil,
-                    host: URL = URL(string: "https://astratest.dev")!) {
+                    host: URL = URL(string: "https://ouch.dev")!) {
             self.appVersion = appVersion; self.build = build; self.showButton = showButton; self.shakeToReport = shakeToReport
             self.captureNetwork = captureNetwork; self.captureLogs = captureLogs; self.excludeHosts = excludeHosts
             self.testBuild = testBuild; self.host = host
         }
     }
 
-    /// A report that was sent: its reference (`AT-123`) and a link to it in Astra Test.
+    /// A report that was sent: its reference (`OU-123`) and a link to it in Ouch.
     public struct SentReport: Equatable {
         public let ref: String
         public let url: URL?
@@ -73,17 +73,17 @@ public enum AstraTest {
     static var screenName: String?
     static var started = false
 
-    /// Starts Astra Test. Call once, early, in your `App`'s `init` or `application(_:didFinishLaunchingWithOptions:)`.
+    /// Starts Ouch. Call once, early, in your `App`'s `init` or `application(_:didFinishLaunchingWithOptions:)`.
     /// Use `enabledIn: .testBuilds` so testers can report from Xcode and TestFlight builds while App Store users never see it.
     /// Check `isRunning` and `status` (or the console line) to see what it decided. Never call it from an app extension.
     public static func start(key: String, enabledIn builds: Builds = .all, options: Options = Options()) {
         guard !started else { return }
         guard key.range(of: #"^pk_(test|live)_[0-9a-f]{24}$"#, options: .regularExpression) != nil else {
-            setStatus(false, "Not running: that isn't a project key. Copy it from SDK setup in Astra Test (pk_test_… or pk_live_…).")
+            setStatus(false, "Not running: that isn't a project key. Copy it from SDK setup in Ouch (pk_test_… or pk_live_…).")
             return
         }
         if TestBuild.isAppExtension {
-            setStatus(false, "Not running: this is an app extension. Start Astra Test in the app only.")
+            setStatus(false, "Not running: this is an app extension. Start Ouch in the app only.")
             return
         }
         started = true
@@ -114,7 +114,7 @@ public enum AstraTest {
         let apply = {
             isRunning = running
             status = text
-            if log { print("[AstraTest] \(text)") }
+            if log { print("[Ouch] \(text)") }
             NotificationCenter.default.post(name: statusDidChange, object: nil)
         }
         if Thread.isMainThread { apply() } else { DispatchQueue.main.async(execute: apply) }
@@ -130,7 +130,7 @@ public enum AstraTest {
         reporter = r
     }
 
-    /// The test case being run, such as `"UAT-02"`. Reports are linked to it.
+    /// The test case being run, such as `"UOU-02"`. Reports are linked to it.
     public static func setTestCase(_ ref: String?) { testCase = ref }
 
     /// The screen the user is on, such as `"Checkout"`. Detected automatically on iOS; set it to be precise.
@@ -138,7 +138,7 @@ public enum AstraTest {
 
     /// Opens the report sheet, for example from your own "Report a problem" menu item.
     public static func showReport() {
-        guard isRunning else { print("[AstraTest] showReport() ignored. \(status)"); return }
+        guard isRunning else { print("[Ouch] showReport() ignored. \(status)"); return }
         DispatchQueue.main.async { Presenter.showReport() }
     }
 
@@ -152,7 +152,7 @@ public enum AstraTest {
     /// Sends a report without showing the sheet, for example from a custom feedback form.
     public static func send(description: String, severity: String? = nil, completion: @escaping (Result<SentReport, Error>) -> Void) {
         guard isRunning else {
-            completion(.failure(NSError(domain: "AstraTest", code: 1, userInfo: [NSLocalizedDescriptionKey: "Astra Test isn't running. \(status)"])))
+            completion(.failure(NSError(domain: "Ouch", code: 1, userInfo: [NSLocalizedDescriptionKey: "Ouch isn't running. \(status)"])))
             return
         }
         let shot = Screenshot.capture()

@@ -1,18 +1,18 @@
-name: AstraDemo
+name: OuchDemo
 options:
-  bundleIdPrefix: dev.astratest
+  bundleIdPrefix: dev.ouch
   deploymentTarget: { iOS: "16.0", macOS: "13.0" }
 packages:
-  AstraTest: { path: .. }
+  Ouch: { path: .. }
 targets:
-  AstraDemo:
+  OuchDemo:
     type: application
     supportedDestinations: [iOS, macOS]
     sources: [Sources]
-    dependencies: [{ package: AstraTest }]
+    dependencies: [{ package: Ouch }]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.astratest.demo
+        PRODUCT_BUNDLE_IDENTIFIER: dev.ouch.demo
         MARKETING_VERSION: "1.4.0"
         CURRENT_PROJECT_VERSION: "214"
         GENERATE_INFOPLIST_FILE: YES

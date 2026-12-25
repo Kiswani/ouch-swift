@@ -1,7 +1,7 @@
 import XCTest
-@testable import AstraTest
+@testable import Ouch
 
-final class AstraTestTests: XCTestCase {
+final class OuchTests: XCTestCase {
     func testRingKeepsTheNewest() {
         let r = Ring<Int>(cap: 3)
         (1...5).forEach { r.push($0) }
@@ -9,16 +9,16 @@ final class AstraTestTests: XCTestCase {
     }
 
     func testRejectsBadKeys() {
-        AstraTest.start(key: "nope")
-        XCTAssertFalse(AstraTest.started)
-        XCTAssertFalse(AstraTest.isRunning)
-        XCTAssertTrue(AstraTest.status.contains("isn't a project key"))
+        Ouch.start(key: "nope")
+        XCTAssertFalse(Ouch.started)
+        XCTAssertFalse(Ouch.isRunning)
+        XCTAssertTrue(Ouch.status.contains("isn't a project key"))
     }
 
     func testExcludedHostsAreLeftAlone() {
-        let saved = AstraTest.options
-        defer { AstraTest.options = saved }
-        AstraTest.options = .init(excludeHosts: ["googleapis.com"])
+        let saved = Ouch.options
+        defer { Ouch.options = saved }
+        Ouch.options = .init(excludeHosts: ["googleapis.com"])
         XCTAssertFalse(NetworkCapture.canInit(with: URLRequest(url: URL(string: "https://gmail.googleapis.com/gmail/v1/users/me")!)))
         XCTAssertFalse(NetworkCapture.canInit(with: URLRequest(url: URL(string: "https://googleapis.com/x")!)))
         XCTAssertTrue(NetworkCapture.canInit(with: URLRequest(url: URL(string: "https://api.example.com/cart")!)))
@@ -51,16 +51,16 @@ final class AstraTestTests: XCTestCase {
         XCTAssertEqual(last?.method, "POST")
     }
 
-    /// Sends a real report when ASTRA_E2E_KEY is set (to a demo project), so the payload is checked by the server.
+    /// Sends a real report when OUCH_E2E_KEY is set (to a demo project), so the payload is checked by the server.
     func testSendsARealReport() throws {
-        guard let key = ProcessInfo.processInfo.environment["ASTRA_E2E_KEY"] else { throw XCTSkip("Set ASTRA_E2E_KEY to run") }
-        AstraTest.start(key: key, options: .init(appVersion: "9.9.0", build: "1", showButton: false, shakeToReport: false))
-        AstraTest.identify(email: "sdk-e2e@astratest.dev", name: "SDK e2e")
-        AstraTest.setScreen("SDK self-test")
-        AstraTest.log("Checkout failed: promo returned percent", level: "error")
+        guard let key = ProcessInfo.processInfo.environment["OUCH_E2E_KEY"] else { throw XCTSkip("Set OUCH_E2E_KEY to run") }
+        Ouch.start(key: key, options: .init(appVersion: "9.9.0", build: "1", showButton: false, shakeToReport: false))
+        Ouch.identify(email: "sdk-e2e@ouch.dev", name: "SDK e2e")
+        Ouch.setScreen("SDK self-test")
+        Ouch.log("Checkout failed: promo returned percent", level: "error")
         let done = expectation(description: "sent")
         var ref: String?
-        AstraTest.send(description: "Apple SDK end-to-end check: promo code shows applied but the total doesn't change.") { r in
+        Ouch.send(description: "Apple SDK end-to-end check: promo code shows applied but the total doesn't change.") { r in
             if case .success(let s) = r { ref = s.ref } else if case .failure(let e) = r { XCTFail(e.localizedDescription) }
             done.fulfill()
         }

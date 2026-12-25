@@ -4,9 +4,9 @@ import StoreKit
 #endif
 
 /// Works out whether this copy of the app is a test build (Xcode, Simulator, development or ad hoc, TestFlight)
-/// or an App Store build, for `AstraTest.start(key:enabledIn: .testBuilds)`.
+/// or an App Store build, for `Ouch.start(key:enabledIn: .testBuilds)`.
 enum TestBuild {
-    /// App extensions (widgets, share, notification service) never run Astra Test.
+    /// App extensions (widgets, share, notification service) never run Ouch.
     static var isAppExtension: Bool { Bundle.main.bundleURL.pathExtension == "appex" }
 
     static func detect(hint: Bool?, done: @escaping (_ isTest: Bool, _ why: String) -> Void) {

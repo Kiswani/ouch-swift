@@ -22,7 +22,7 @@ final class LogCapture {
     private var started = false
     private var pending: [Int32: String] = [:]
     private var pipes: [Pipe] = [] // kept alive for the life of the app; a freed pipe would kill the next print with SIGPIPE
-    private let queue = DispatchQueue(label: "dev.astratest.logs")
+    private let queue = DispatchQueue(label: "dev.ouch.logs")
 
     func append(level: String, message: String) {
         let m = String(message.prefix(2000))
@@ -53,7 +53,7 @@ final class LogCapture {
                     let line = String(buf[buf.startIndex..<r.lowerBound])
                     buf = String(buf[r.upperBound...])
                     let t = line.trimmingCharacters(in: .whitespaces)
-                    if !t.isEmpty && !t.hasPrefix("[AstraTest]") {
+                    if !t.isEmpty && !t.hasPrefix("[Ouch]") {
                         let lower = t.lowercased()
                         let lv = lower.contains("error") || lower.contains("fatal") ? "error" : lower.contains("warn") ? "warn" : (level == "error" ? "log" : level)
                         self.append(level: lv, message: t)
@@ -68,7 +68,7 @@ final class LogCapture {
 /// Records URLSession traffic through a URLProtocol that forwards every request unchanged.
 final class NetworkCapture: URLProtocol {
     static let calls = Ring<NetCall>(cap: 100)
-    private static let handledKey = "dev.astratest.handled"
+    private static let handledKey = "dev.ouch.handled"
     private static var installed = false
     private static let forward: URLSession = {
         let c = URLSessionConfiguration.ephemeral
@@ -94,8 +94,8 @@ final class NetworkCapture: URLProtocol {
     /// Sessions built from `.default` / `.ephemeral` (Alamofire and most clients) get the protocol too.
     private static func swizzleDefaultConfigurations() {
         let cls: AnyClass = object_getClass(URLSessionConfiguration.self)!
-        for (orig, repl) in [(#selector(getter: URLSessionConfiguration.default), #selector(getter: URLSessionConfiguration.astra_default)),
-                             (#selector(getter: URLSessionConfiguration.ephemeral), #selector(getter: URLSessionConfiguration.astra_ephemeral))] {
+        for (orig, repl) in [(#selector(getter: URLSessionConfiguration.default), #selector(getter: URLSessionConfiguration.ouch_default)),
+                             (#selector(getter: URLSessionConfiguration.ephemeral), #selector(getter: URLSessionConfiguration.ouch_ephemeral))] {
             if let a = class_getClassMethod(cls, orig), let b = class_getClassMethod(cls, repl) { method_exchangeImplementations(a, b) }
         }
     }
@@ -103,11 +103,11 @@ final class NetworkCapture: URLProtocol {
     override class func canInit(with request: URLRequest) -> Bool {
         guard let scheme = request.url?.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return false }
         if URLProtocol.property(forKey: handledKey, in: request) != nil { return false }
-        // Don't record Astra Test's own calls.
-        if let host = request.url?.host, host == AstraTest.options.host.host { return false }
+        // Don't record Ouch's own calls.
+        if let host = request.url?.host, host == Ouch.options.host.host { return false }
         // Hosts the app asked us to leave alone are neither recorded nor routed through us.
         if let host = request.url?.host?.lowercased(),
-           AstraTest.options.excludeHosts.contains(where: { let h = $0.lowercased(); return host == h || host.hasSuffix("." + h) }) { return false }
+           Ouch.options.excludeHosts.contains(where: { let h = $0.lowercased(); return host == h || host.hasSuffix("." + h) }) { return false }
         return true
     }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -139,13 +139,13 @@ final class NetworkCapture: URLProtocol {
 }
 
 extension URLSessionConfiguration {
-    @objc class var astra_default: URLSessionConfiguration {
-        let c = self.astra_default // the original, after the swap
+    @objc class var ouch_default: URLSessionConfiguration {
+        let c = self.ouch_default // the original, after the swap
         NetworkCapture.instrument(c)
         return c
     }
-    @objc class var astra_ephemeral: URLSessionConfiguration {
-        let c = self.astra_ephemeral
+    @objc class var ouch_ephemeral: URLSessionConfiguration {
+        let c = self.ouch_ephemeral
         NetworkCapture.instrument(c)
         return c
     }
