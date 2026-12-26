@@ -7,7 +7,7 @@ In-app bug reporting for Ouch. Testers shake the device, press ⇧⌥R on the Ma
 Swift Package Manager, **app target only** (never widgets, share, notification service or other extensions):
 
 ```swift
-.package(url: "https://github.com/Kiswani/ouch-swift", from: "0.3.0")
+.package(url: "https://github.com/Kiswani/ouch-swift", from: "0.4.0")
 ```
 
 In Xcode: File › Add Package Dependencies, paste the URL, "Up to Next Major". To use a local checkout instead: File › Add Package Dependencies › Add Local…, or `.package(path: "../Ouch/sdks/apple")`.
