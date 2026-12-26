@@ -78,7 +78,7 @@ struct ReportView: View {
     private func write(_ c: Ink) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack { Wordmark(size: 25); Spacer(); CloseButton { model.onClose?() } }
-            Text("Where does it hurt?").font(Face.display(35)).kerning(-0.85).lineLimit(1).minimumScaleFactor(0.7)
+            Text(Ouch.branded ? "Where does it hurt?" : "What went wrong?").font(Face.display(35)).kerning(-0.85).lineLimit(1).minimumScaleFactor(0.7)
                 .padding(.top, 15).accessibilityAddTraits(.isHeader)
             evidence(c).padding(.top, 16)
             field(c).padding(.top, 12)
@@ -214,8 +214,8 @@ struct SentView: View {
         ZStack(alignment: .topLeading) {
             GeometryReader { g in
                 Silk().frame(width: g.size.width, height: g.size.height)
-                Art.image(.philosopher).resizable().aspectRatio(contentMode: .fit).frame(width: 372)
-                    .position(x: g.size.width - 108 + (here || still ? 0 : 46), y: 28 + 232).opacity(here || still ? 1 : 0).accessibilityHidden(true)
+                if Ouch.branded { Art.image(.philosopher).resizable().aspectRatio(contentMode: .fit).frame(width: 372)
+                    .position(x: g.size.width - 108 + (here || still ? 0 : 46), y: 28 + 232).opacity(here || still ? 1 : 0).accessibilityHidden(true) }
                 LinearGradient(stops: [.init(color: c.sheet.opacity(0), location: 0), .init(color: c.sheet.opacity(0.9), location: 0.24), .init(color: c.sheet, location: 0.36)], startPoint: .top, endPoint: .bottom)
                     .frame(height: 190).frame(maxHeight: .infinity, alignment: .bottom)
             }
@@ -223,7 +223,7 @@ struct SentView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Wordmark(size: 25)
                 Text("Noted.").font(Face.display(50)).kerning(-1.25).padding(.top, 22).accessibilityAddTraits(.isHeader)
-                Text("He felt\nthat one.").font(Face.serif(24)).lineSpacing(-2).padding(.top, 6)
+                if Ouch.branded { Text("He felt\nthat one.").font(Face.serif(24)).lineSpacing(-2).padding(.top, 6) }
                 Spacer(minLength: 0)
                 (Text((model.sent?.ref ?? "") + ".").font(Face.semibold(16.5, .body)) + Text(" " + ReportModel.afterwards).font(Face.regular(16.5, .body))).padding(.bottom, 14)
                 HStack(spacing: 10) {
@@ -248,12 +248,12 @@ struct NotedBanner: View {
             Text("Noted.").font(Face.display(27)).kerning(-0.65)
             (Text(ref + ".").font(Face.semibold(15, .subheadline)) + Text(" " + ReportModel.afterwards).font(Face.regular(15, .subheadline))).fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.leading, 19).padding(.trailing, 118).padding(.vertical, 17).frame(maxWidth: 420, alignment: .leading)
+        .padding(.leading, 19).padding(.trailing, Ouch.branded ? 118 : 19).padding(.vertical, 17).frame(maxWidth: 420, alignment: .leading)
         .foregroundColor(c.text)
         .background(ZStack(alignment: .topTrailing) {
             c.sheet
             Silk()
-            Color.clear.overlay(Art.image(.philosopher).resizable().frame(width: 158, height: 197.5).offset(x: 40, y: -5), alignment: .topTrailing)
+            if Ouch.branded { Color.clear.overlay(Art.image(.philosopher).resizable().frame(width: 158, height: 197.5).offset(x: 40, y: -5), alignment: .topTrailing) }
         })
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .shadow(color: Color(red: 0.08, green: 0.09, blue: 0.24).opacity(0.26), radius: 20, y: 12)
@@ -271,7 +271,7 @@ struct PickCard: View {
         let c = Ink(scheme)
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Text("Tap what hurts.").font(Face.display(25)).kerning(-0.6).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+                Text(Ouch.branded ? "Tap what hurts." : "Tap what’s wrong.").font(Face.display(25)).kerning(-0.6).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button(action: move) { Image(systemName: atTop ? "arrow.down" : "arrow.up").font(.system(size: 13, weight: .bold)).frame(width: 36, height: 36).background(Circle().fill(c.well)) }
                     .buttonStyle(.plain).accessibilityLabel(atTop ? "Move this to the bottom" : "Move this to the top")

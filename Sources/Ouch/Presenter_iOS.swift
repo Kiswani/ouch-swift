@@ -162,7 +162,7 @@ enum Presenter {
         guard let sheet = host?.sheetPresentationController else { return }
         let change = {
             if step == .contents { sheet.detents = [.large()] }
-            else if #available(iOS 16, *) { sheet.detents = [.custom(identifier: .init(step == .sent ? "sent" : "write")) { min(step == .sent ? 452 : 474, $0.maximumDetentValue) }] }
+            else if #available(iOS 16, *) { sheet.detents = [.custom(identifier: .init(step == .sent ? "sent" : "write")) { min(step == .sent ? (Ouch.branded ? 452 : 280) : 474, $0.maximumDetentValue) }] }
             else { sheet.detents = step == .sent ? [.medium()] : [.large()] }
         }
         if step != .write { host?.view.endEditing(true) }

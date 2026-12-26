@@ -50,7 +50,8 @@ enum Art: String {
 
 struct Wordmark: View {
     let size: CGFloat
-    var body: some View {
+    @ViewBuilder var body: some View { if Ouch.branded { mark } else { Text("Report a problem").font(Face.semibold(16, .headline)) } }
+    private var mark: some View {
         HStack(alignment: .firstTextBaseline, spacing: size * 0.058) {
             Text("Ouch").font(Face.display(size)).kerning(-size * 0.025)
             Art.image(.bang).resizable().aspectRatio(contentMode: .fit).frame(height: size * 0.71).alignmentGuide(.firstTextBaseline) { $0[.bottom] }
@@ -156,9 +157,12 @@ enum Marker {
         if let grad = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: hot as CFArray, locations: [0, 0.48, 1]) { g.drawLinearGradient(grad, start: CGPoint(x: r.minX, y: r.maxY), end: CGPoint(x: r.maxX, y: r.minY), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]) }
         g.restoreGState()
         guard let out = g.makeImage(), let full = jpegData(out) else { return nil }
+        // For the close-up the line is drawn thicker, or it would vanish when a wide button is shrunk to fit.
         let side = min(max(f.width + 36, 150) * k, min(W, H)), cx = f.midX * k, cy = f.midY * k
         let crop = CGRect(x: min(max(cx - side / 2, 0), W - side), y: min(max(cy - side / 2, 0), H - side), width: side, height: side)
-        return (full, out.cropping(to: crop))
+        let thick = max(side / 62 * 2.4, 4 * k)
+        if thick > 4 * k { g.saveGState(); ring(thick); g.clip(); if let grad = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: hot as CFArray, locations: [0, 0.48, 1]) { g.drawLinearGradient(grad, start: CGPoint(x: r.minX, y: r.maxY), end: CGPoint(x: r.maxX, y: r.minY), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]) }; g.restoreGState() }
+        return (full, (g.makeImage() ?? out).cropping(to: crop))
     }
 
     private static func jpegData(_ i: CGImage) -> Data? {

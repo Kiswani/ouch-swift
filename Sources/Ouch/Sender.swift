@@ -66,6 +66,17 @@ enum Device {
 enum Sender {
     struct ApiError: LocalizedError { let message: String; var errorDescription: String? { message } }
 
+    /// Asks Ouch whether this project's plan shows the Ouch name.
+    static func readSettings() {
+        guard let key = Ouch.key, var c = URLComponents(url: Ouch.options.host.appendingPathComponent("v1/config"), resolvingAgainstBaseURL: false) else { return }
+        c.queryItems = [URLQueryItem(name: "key", value: key)]
+        guard let url = c.url else { return }
+        URLSession.shared.dataTask(with: url) { data, _, _ in
+            guard let data, let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let badge = j["badge"] as? Bool else { return }
+            DispatchQueue.main.async { Ouch.branded = badge }
+        }.resume()
+    }
+
     static func announceBuild() {
         guard let key = Ouch.key, let version = Device.appVersion else { return }
         post("/v1/builds", ["key": key, "platform": Device.platform, "version": version, "build": Device.build ?? "",

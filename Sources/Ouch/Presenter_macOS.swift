@@ -149,7 +149,7 @@ private struct PickBar: View {
     var body: some View {
         let c = Ink(scheme)
         HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 1) { Text("Click what hurts.").font(Face.display(19)).kerning(-0.4); Text("We’ll circle it for whoever fixes it.").font(Face.regular(13, .footnote)).foregroundColor(c.quiet) }
+            VStack(alignment: .leading, spacing: 1) { Text(Ouch.branded ? "Click what hurts." : "Click what’s wrong.").font(Face.display(19)).kerning(-0.4); Text("We’ll circle it for whoever fixes it.").font(Face.regular(13, .footnote)).foregroundColor(c.quiet) }
             Button("It’s the whole window", action: whole).buttonStyle(WhiteButton(height: 34, radius: 12, size: 13.5, wide: false))
             CloseButton(action: cancel)
         }

@@ -72,6 +72,11 @@ public enum Ouch {
     static var testCase: String?
     static var screenName: String?
     static var started = false
+    /// False when the project's plan hides the Ouch name in the report window (Studio). Remembered, so it holds offline too.
+    static var branded: Bool {
+        get { UserDefaults.standard.object(forKey: "OuchBranded") as? Bool ?? true }
+        set { if newValue != branded { UserDefaults.standard.set(newValue, forKey: "OuchBranded") } }
+    }
 
     /// Starts Ouch. Call once, early, in your `App`'s `init` or `application(_:didFinishLaunchingWithOptions:)`.
     /// Use `enabledIn: .testBuilds` so testers can report from Xcode and TestFlight builds while App Store users never see it.
@@ -105,6 +110,7 @@ public enum Ouch {
         if options.captureLogs { LogCapture.shared.start() }
         if options.captureNetwork { NetworkCapture.install() }
         Sender.announceBuild()
+        Sender.readSettings()
         setStatus(true, "Running (\(why)).")
         let key = self.key ?? ""
         DispatchQueue.main.async { Presenter.install(showButton: options.showButton ?? key.hasPrefix("pk_test_"), shake: options.shakeToReport) }
