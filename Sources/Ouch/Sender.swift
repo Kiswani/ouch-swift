@@ -17,12 +17,16 @@ enum Device {
         #endif
     }
     static var model: String {
+        #if os(macOS)
+        return "Mac"
+        #else
         var s = utsname(); uname(&s)
         let id = withUnsafeBytes(of: &s.machine) { String(decoding: $0.prefix(while: { $0 != 0 }), as: UTF8.self) }
         #if targetEnvironment(simulator)
         return "Simulator (\(ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? id))"
         #else
         return id
+        #endif
         #endif
     }
     static var os: String {
