@@ -19,6 +19,9 @@ struct DemoApp: App {
                     if args.contains("-ouchOpen") {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { Ouch.showReport() }
                     }
+                    #if DEBUG
+                    Preview.run()
+                    #endif
                     #if os(iOS)
                     if args.contains("-ouchShake") {
                         // Same path as a real shake: UIKit calls motionEnded on the key window.

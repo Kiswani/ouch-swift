@@ -11,7 +11,7 @@ import Foundation
 /// in their own words. The SDK attaches a screenshot, recent network requests, log lines and device details.
 public enum Ouch {
     /// This SDK's version.
-    public static let version = "0.3.0"
+    public static let version = "0.4.0"
 
     /// Which builds Ouch runs in.
     public enum Builds: Sendable {
@@ -25,7 +25,7 @@ public enum Ouch {
     public private(set) static var isRunning = false
     /// Why it is or isn't running, e.g. "Running (TestFlight build)." Also printed to the console when `start` decides.
     public private(set) static var status = "Not started. Call Ouch.start(key:)."
-    /// Set when Ouch has a newer SDK than this one, e.g. "0.2.2 · Shake no longer crashes…". Shown by `OuchStatus`.
+    /// Set when Ouch has a newer SDK than this one, e.g. "0.2.2. Shake no longer crashes…". Shown by `OuchStatus`.
     public internal(set) static var updateAvailable: String?
     /// Posted when `isRunning`, `status` or `updateAvailable` changes.
     public static let statusDidChange = Notification.Name("OuchStatusDidChange")

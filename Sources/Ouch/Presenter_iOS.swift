@@ -34,8 +34,8 @@ final class OverlayController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         var c = UIButton.Configuration.filled()
-        c.title = "Report"; c.image = UIImage(systemName: "sparkle"); c.imagePadding = 6; c.cornerStyle = .capsule
-        c.baseBackgroundColor = UIColor(red: 0.055, green: 0.102, blue: 0.239, alpha: 1); c.baseForegroundColor = .white
+        c.title = "Report"; c.image = UIImage(systemName: "bandage.fill")?.withConfiguration(UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold)); c.imagePadding = 6; c.cornerStyle = .capsule
+        c.baseBackgroundColor = UIColor(red: 0.055, green: 0.055, blue: 0.07, alpha: 1); c.baseForegroundColor = .white
         c.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16) // 44pt tall: Apple's minimum tap size
         button.configuration = c
         button.layer.shadowColor = UIColor.black.cgColor; button.layer.shadowOpacity = 0.25; button.layer.shadowRadius = 8; button.layer.shadowOffset = CGSize(width: 0, height: 3)
@@ -120,17 +120,38 @@ enum Presenter {
         guard Ouch.started else { return }
         if overlay == nil { attach() }
         guard let overlay, let root = overlay.rootViewController, root.presentedViewController == nil else { return }
+        hideBanner()
         let m = model ?? ReportModel(screenshot: Screenshot.capture())
         model = m
+        let host = UIHostingController(rootView: ReportView(model: m))
         m.onClose = { close() }
         m.onPick = { pick() }
-        let host = UIHostingController(rootView: ReportView(model: m))
-        if let sheet = host.sheetPresentationController { sheet.detents = [.medium(), .large()]; sheet.prefersGrabberVisible = true }
+        m.onSentQuietly = { s in root.dismiss(animated: true) { finish(); banner(s.ref) } }
+        m.onAnother = { root.dismiss(animated: true) { finish(); showReport() } }
+        m.onStep = { [weak host] step in fit(host, step) }
+        if let sheet = host.sheetPresentationController {
+            sheet.prefersGrabberVisible = false
+            sheet.preferredCornerRadius = 34
+            sheet.prefersScrollingExpandsWhenScrolledToEdge = false
+        }
+        fit(host, m.step, animated: false)
         host.presentationController?.delegate = Dismissal.shared
         overlay.takesAllTouches = true
         overlay.makeKey()
         (root as? OverlayController)?.button.isHidden = true
         root.present(host, animated: true)
+    }
+
+    /// The sheet is as tall as what's in it: the form, the ending, or the full list of what's sent.
+    private static func fit(_ host: UIViewController?, _ step: ReportModel.Step, animated: Bool = true) {
+        guard let sheet = host?.sheetPresentationController else { return }
+        let change = {
+            if step == .contents { sheet.detents = [.large()] }
+            else if #available(iOS 16, *) { sheet.detents = [.custom(identifier: .init(step == .sent ? "sent" : "write")) { min(step == .sent ? 452 : 474, $0.maximumDetentValue) }] }
+            else { sheet.detents = step == .sent ? [.medium()] : [.large()] }
+        }
+        if step != .write { host?.view.endEditing(true) }
+        if animated { sheet.animateChanges(change) } else { change() }
     }
 
     static func close() {
@@ -144,20 +165,42 @@ enum Presenter {
         appWindow()?.makeKey()
     }
 
-    /// Hide the sheet, let the user tap the thing that's wrong, then bring the sheet back with it selected.
+    private static var shownBanner: UIHostingController<NotedBanner>?
+    /// The short ending. Touches pass through it, and it leaves by itself.
+    static func banner(_ ref: String) {
+        guard let root = overlay?.rootViewController else { return }
+        hideBanner()
+        let h = UIHostingController(rootView: NotedBanner(ref: ref)); h.view.backgroundColor = .clear; h.view.isUserInteractionEnabled = false
+        let area = root.view.safeAreaLayoutGuide.layoutFrame, size = h.sizeThatFits(in: CGSize(width: min(area.width - 24, 420), height: 300))
+        root.addChild(h); root.view.addSubview(h.view); h.didMove(toParent: root); shownBanner = h
+        h.view.frame = CGRect(x: area.midX - min(area.width - 24, 420) / 2, y: area.minY + 4, width: min(area.width - 24, 420), height: size.height)
+        let still = UIAccessibility.isReduceMotionEnabled
+        h.view.alpha = 0; if !still { h.view.transform = CGAffineTransform(translationX: 0, y: -size.height - area.minY) }
+        UIView.animate(withDuration: 0.5, delay: 0, usingSpringWithDamping: 0.82, initialSpringVelocity: 0) { h.view.alpha = 1; h.view.transform = .identity }
+        UIAccessibility.post(notification: .announcement, argument: "Noted. \(ref). \(ReportModel.afterwards)")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak h] in if let h, shownBanner === h { hideBanner() } }
+    }
+    private static func hideBanner() {
+        guard let h = shownBanner else { return }; shownBanner = nil
+        UIView.animate(withDuration: 0.25, animations: { h.view.alpha = 0 }) { _ in h.willMove(toParent: nil); h.view.removeFromSuperview(); h.removeFromParent() }
+    }
+
+    /// Hide the sheet, let the person tap the thing that's wrong, then bring the sheet back with it circled.
     static func pick() {
         guard let root = overlay?.rootViewController else { return }
         root.dismiss(animated: true) {
-            let layer = PickView(frame: root.view.bounds)
+            let layer = PickView(frame: root.view.bounds, parent: root)
             layer.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             layer.onPick = { point in
-                if let win = appWindow(), let hit = win.hitTest(root.view.convert(point, to: win), with: nil) {
-                    model?.element = Element.describe(hit, in: win)
-                    layer.highlight(hit.convert(hit.bounds, to: root.view))
+                guard let win = appWindow(), let hit = win.hitTest(root.view.convert(point, to: win), with: nil) else { layer.remove(); showReport(); return }
+                Marker.settle(Element.describe(hit, in: win), tap: root.view.convert(point, to: win), screenshot: model?.screenshot) { e in
+                    model?.element = e
+                    layer.highlight(win.convert(e.frame, to: root.view))
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { layer.remove(); showReport() }
                 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { layer.removeFromSuperview(); showReport() }
             }
-            layer.onCancel = { layer.removeFromSuperview(); showReport() }
+            layer.onWhole = { model?.element = nil; layer.remove(); showReport() }
+            layer.onCancel = { layer.remove(); showReport() }
             root.view.addSubview(layer)
         }
     }
@@ -195,40 +238,56 @@ final class Dismissal: NSObject, UIAdaptivePresentationControllerDelegate {
 }
 
 
-final class PickView: UIView {
+final class PickView: UIView, UIGestureRecognizerDelegate {
     var onPick: ((CGPoint) -> Void)?
+    var onWhole: (() -> Void)?
     var onCancel: (() -> Void)?
-    private let box = UIView()
-    override init(frame: CGRect) {
+    private let ring = CAGradientLayer(), shape = CAShapeLayer(), dim = CAShapeLayer()
+    private var card: UIHostingController<PickCard>!
+    private var edge: NSLayoutConstraint?, atTop = false
+
+    init(frame: CGRect, parent: UIViewController) {
         super.init(frame: frame)
-        backgroundColor = UIColor.black.withAlphaComponent(0.12)
-        let tip = UILabel()
-        tip.text = "  Tap what's wrong  "
-        tip.font = .systemFont(ofSize: 15, weight: .semibold); tip.textColor = .white
-        tip.backgroundColor = UIColor(red: 0.184, green: 0.333, blue: 0.831, alpha: 1)
-        tip.layer.cornerRadius = 16; tip.clipsToBounds = true; tip.textAlignment = .center
-        tip.translatesAutoresizingMaskIntoConstraints = false
-        let cancel = UIButton(type: .system)
-        cancel.setTitle("Cancel", for: .normal); cancel.setTitleColor(.white, for: .normal)
-        cancel.backgroundColor = UIColor.black.withAlphaComponent(0.55); cancel.layer.cornerRadius = 16
-        cancel.contentEdgeInsets = UIEdgeInsets(top: 6, left: 14, bottom: 6, right: 14)
-        cancel.translatesAutoresizingMaskIntoConstraints = false
-        cancel.addTarget(self, action: #selector(cancelTap), for: .touchUpInside)
-        addSubview(tip); addSubview(cancel)
-        NSLayoutConstraint.activate([
-            tip.centerXAnchor.constraint(equalTo: centerXAnchor), tip.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor, constant: 12), tip.heightAnchor.constraint(equalToConstant: 32),
-            cancel.centerXAnchor.constraint(equalTo: centerXAnchor), cancel.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor, constant: -16),
-        ])
-        box.layer.borderColor = UIColor(red: 0.184, green: 0.333, blue: 0.831, alpha: 1).cgColor; box.layer.borderWidth = 2; box.layer.cornerRadius = 6
-        box.isHidden = true; box.isUserInteractionEnabled = false
-        addSubview(box)
-        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped(_:))))
+        dim.fillColor = UIColor(red: 0.055, green: 0.055, blue: 0.08, alpha: 0.34).cgColor; dim.fillRule = .evenOdd; dim.path = UIBezierPath(rect: bounds).cgPath
+        layer.addSublayer(dim)
+        ring.colors = Marker.hot; ring.locations = [0, 0.48, 1]; ring.startPoint = .zero; ring.endPoint = CGPoint(x: 1, y: 1)
+        shape.fillColor = nil; shape.strokeColor = UIColor.black.cgColor; shape.lineWidth = 4; ring.mask = shape; ring.isHidden = true
+        layer.addSublayer(ring)
+        card = UIHostingController(rootView: content())
+        card.view.backgroundColor = .clear; card.view.translatesAutoresizingMaskIntoConstraints = false
+        parent.addChild(card); addSubview(card.view); card.didMove(toParent: parent)
+        NSLayoutConstraint.activate([card.view.centerXAnchor.constraint(equalTo: centerXAnchor), card.view.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor), card.view.widthAnchor.constraint(equalToConstant: 452).withPriority(.defaultHigh)])
+        place()
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:))); tap.delegate = self
+        addGestureRecognizer(tap)
     }
     required init?(coder: NSCoder) { fatalError() }
+
+    private func content() -> PickCard {
+        PickCard(atTop: atTop, whole: { [weak self] in self?.onWhole?() }, move: { [weak self] in self?.flip() }, cancel: { [weak self] in self?.onCancel?() })
+    }
+    private func place() {
+        edge?.isActive = false
+        edge = atTop ? card.view.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor, constant: 8) : card.view.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor, constant: -8)
+        edge?.isActive = true
+    }
+    /// The thing that's wrong may be under the card, so it can go to the other end.
+    private func flip() { atTop.toggle(); card.rootView = content(); place(); UIView.animate(withDuration: 0.35, delay: 0, usingSpringWithDamping: 0.85, initialSpringVelocity: 0) { self.layoutIfNeeded() } }
+
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool { !card.view.frame.contains(touch.location(in: self)) }
     @objc private func tapped(_ g: UITapGestureRecognizer) { isUserInteractionEnabled = false; onPick?(g.location(in: self)) }
-    @objc private func cancelTap() { onCancel?() }
-    func highlight(_ r: CGRect) { box.frame = r.insetBy(dx: -3, dy: -3); box.isHidden = false }
+
+    func highlight(_ r: CGRect) {
+        let f = r.insetBy(dx: -6, dy: -6), round = min(16, min(f.width, f.height) / 2)
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        let hole = UIBezierPath(rect: bounds); hole.append(UIBezierPath(roundedRect: f, cornerRadius: round)); dim.path = hole.cgPath
+        ring.frame = f.insetBy(dx: -3, dy: -3); shape.path = UIBezierPath(roundedRect: ring.bounds.insetBy(dx: 3, dy: 3), cornerRadius: round).cgPath; ring.isHidden = false
+        CATransaction.commit()
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+    func remove() { card.willMove(toParent: nil); card.removeFromParent(); removeFromSuperview() }
 }
+private extension NSLayoutConstraint { func withPriority(_ p: UILayoutPriority) -> NSLayoutConstraint { priority = p; return self } }
 
 enum Element {
     static func describe(_ v: UIView, in w: UIWindow) -> PickedElement {
@@ -250,6 +309,7 @@ enum Element {
 enum Screenshot {
     static func capture() -> Data? {
         guard let w = Presenter.appWindow(), w.bounds.width > 0 else { return nil }
+        Marker.points = w.bounds.size
         let f = UIGraphicsImageRendererFormat(); f.scale = min(w.screen.scale, 2)
         let img = UIGraphicsImageRenderer(bounds: w.bounds, format: f).image { ctx in
             w.drawHierarchy(in: w.bounds, afterScreenUpdates: false)

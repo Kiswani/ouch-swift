@@ -67,33 +67,57 @@ enum Presenter {
         model = m
         m.onClose = { close() }
         m.onPick = { pick() }
-        let p = OuchPanel(contentRect: NSRect(x: 0, y: 0, width: 420, height: 440), styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
-        p.titleVisibility = .hidden; p.titlebarAppearsTransparent = true; p.level = .floating; p.isReleasedWhenClosed = false
-        p.contentView = NSHostingView(rootView: ReportView(model: m).frame(width: 420, height: 420))
-        if let t = target { let f = t.frame; p.setFrameOrigin(NSPoint(x: f.midX - 210, y: f.midY - 220)) } else { p.center() }
+        m.onSentQuietly = { s in close(); banner(s.ref) }
+        m.onAnother = { close(); showReport() }
+        m.onStep = { step in fit(step) }
+        let p = OuchPanel(contentRect: NSRect(x: 0, y: 0, width: 420, height: 452), styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+        p.titleVisibility = .hidden; p.titlebarAppearsTransparent = true; p.level = .floating; p.isReleasedWhenClosed = false; p.isMovableByWindowBackground = true
+        for b in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { p.standardWindowButton(b)?.isHidden = true }
+        let v = NSHostingView(rootView: ReportView(model: m).ignoresSafeArea()); p.contentView = v
+        p.setContentSize(NSSize(width: 420, height: 452))
+        if let t = target { let f = t.frame; p.setFrameOrigin(NSPoint(x: f.midX - 210, y: f.midY - 226)) } else { p.center() }
         p.delegate = Closer.shared
         sheet = p
         NSApplication.shared.activate(ignoringOtherApps: true)
         p.makeKeyAndOrderFront(nil)
     }
 
+    private static func fit(_ step: ReportModel.Step) {
+        guard let s = sheet else { return }
+        let h: CGFloat = step == .contents ? 600 : 452, f = s.frame
+        s.setFrame(NSRect(x: f.minX, y: f.maxY - h, width: f.width, height: h), display: true, animate: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+    }
+
     static func close() { sheet?.close(); sheet = nil; model = nil; target?.makeKeyAndOrderFront(nil) }
+
+    private static var shownBanner: OuchPanel?
+    /// The short ending. It leaves by itself.
+    static func banner(_ ref: String) {
+        shownBanner?.orderOut(nil)
+        let v = NSHostingView(rootView: NotedBanner(ref: ref).frame(width: 400).fixedSize(horizontal: false, vertical: true).padding(30)), size = v.fittingSize
+        let p = OuchPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        p.level = .floating; p.backgroundColor = .clear; p.isOpaque = false; p.hasShadow = false; p.ignoresMouseEvents = true; p.contentView = v
+        let f = (target ?? appWindow())?.frame ?? NSScreen.main?.visibleFrame ?? .zero
+        p.setFrameOrigin(NSPoint(x: f.maxX - size.width + 6, y: f.maxY - size.height - 16)); p.alphaValue = 0; p.orderFrontRegardless(); shownBanner = p
+        NSAnimationContext.runAnimationGroup { $0.duration = 0.25; p.animator().alphaValue = 1 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { NSAnimationContext.runAnimationGroup({ $0.duration = 0.3; p.animator().alphaValue = 0 }) { p.orderOut(nil); if shownBanner === p { shownBanner = nil } } }
+    }
 
     static func pick() {
         guard let t = target ?? appWindow(), let content = t.contentView else { return }
         sheet?.orderOut(nil)
         let o = OuchPanel(contentRect: t.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        o.level = .floating; o.backgroundColor = NSColor.black.withAlphaComponent(0.12); o.isOpaque = false; o.ignoresMouseEvents = false
+        o.level = .floating; o.backgroundColor = NSColor.black.withAlphaComponent(0.26); o.isOpaque = false; o.ignoresMouseEvents = false
         let v = PickNSView(frame: NSRect(origin: .zero, size: t.frame.size))
+        let back = { o.orderOut(nil); sheet?.makeKeyAndOrderFront(nil) }
         v.onPick = { pointInOverlay in
             let p = content.superview?.convert(pointInOverlay, from: nil) ?? content.convert(pointInOverlay, from: nil)
-            if let hit = content.hitTest(p) {
-                model?.element = Element.describe(hit)
-            }
-            o.orderOut(nil)
-            sheet?.makeKeyAndOrderFront(nil)
+            guard let hit = content.hitTest(p) else { return back() }
+            var tap = content.convert(pointInOverlay, from: nil); if !content.isFlipped { tap.y = content.bounds.height - tap.y }
+            Marker.settle(Element.describe(hit, in: content), tap: tap, screenshot: model?.screenshot) { model?.element = $0; back() }
         }
-        v.onCancel = { o.orderOut(nil); sheet?.makeKeyAndOrderFront(nil) }
+        v.onWhole = { model?.element = nil; back() }
+        v.onCancel = back
         o.contentView = v
         o.makeKeyAndOrderFront(nil)
     }
@@ -109,37 +133,54 @@ final class Closer: NSObject, NSWindowDelegate {
 struct FloatingButton: View {
     var body: some View {
         Button(action: { Ouch.showReport() }) {
-            Label("Report", systemImage: "sparkle").font(.system(size: 13, weight: .semibold)).foregroundColor(.white)
+            Label("Report", systemImage: "bandage.fill").font(Face.semibold(13, .callout)).foregroundColor(.white)
                 .padding(.horizontal, 14).padding(.vertical, 8)
-                .background(Capsule().fill(Color(red: 0.055, green: 0.102, blue: 0.239)))
+                .background(Capsule().fill(Color(red: 0.055, green: 0.055, blue: 0.07)))
         }
-        .buttonStyle(.plain).help("Report an issue (⇧⌥R)")
+        .buttonStyle(.plain).help("Report a problem (⇧⌥R)")
+    }
+}
+
+private struct PickBar: View {
+    let whole: () -> Void, cancel: () -> Void
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        let c = Ink(scheme)
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 1) { Text("Click what hurts.").font(Face.display(19)).kerning(-0.4); Text("We’ll circle it for whoever fixes it.").font(Face.regular(13, .footnote)).foregroundColor(c.quiet) }
+            Button("It’s the whole window", action: whole).buttonStyle(WhiteButton(height: 34, radius: 12, size: 13.5, wide: false))
+            CloseButton(action: cancel)
+        }
+        .foregroundColor(c.text).padding(.leading, 18).padding(.trailing, 12).padding(.vertical, 12)
+        .background(Corner().clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))).shadow(color: .black.opacity(0.3), radius: 18, y: 8).fixedSize().padding(30)
     }
 }
 
 final class PickNSView: NSView {
     var onPick: ((NSPoint) -> Void)?
+    var onWhole: (() -> Void)?
     var onCancel: (() -> Void)?
     override var acceptsFirstResponder: Bool { true }
-    override func draw(_ dirtyRect: NSRect) {
-        let s = "Click what's wrong · Esc to cancel" as NSString
-        let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 14, weight: .semibold), .foregroundColor: NSColor.white]
-        let size = s.size(withAttributes: attrs)
-        let r = NSRect(x: bounds.midX - size.width / 2 - 14, y: bounds.maxY - 54, width: size.width + 28, height: 30)
-        NSColor(red: 0.184, green: 0.333, blue: 0.831, alpha: 1).setFill(); NSBezierPath(roundedRect: r, xRadius: 15, yRadius: 15).fill()
-        s.draw(at: NSPoint(x: r.minX + 14, y: r.minY + (30 - size.height) / 2), withAttributes: attrs)
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        let bar = NSHostingView(rootView: PickBar(whole: { [weak self] in self?.onWhole?() }, cancel: { [weak self] in self?.onCancel?() }))
+        let s = bar.fittingSize
+        bar.frame = NSRect(x: (frame.width - s.width) / 2, y: 0, width: s.width, height: s.height); bar.autoresizingMask = [.minXMargin, .maxXMargin, .maxYMargin]
+        addSubview(bar)
     }
+    required init?(coder: NSCoder) { fatalError() }
     override func mouseDown(with event: NSEvent) { onPick?(event.locationInWindow) }
     override func keyDown(with event: NSEvent) { if event.keyCode == 53 { onCancel?() } else { super.keyDown(with: event) } }
     override func viewDidMoveToWindow() { window?.makeFirstResponder(self) }
 }
 
 enum Element {
-    static func describe(_ v: NSView) -> PickedElement {
+    static func describe(_ v: NSView, in content: NSView) -> PickedElement {
         var name = String(describing: type(of: v)).components(separatedBy: "<").first ?? "View"
         let id = v.identifier?.rawValue ?? ""
         if !id.isEmpty && !id.hasPrefix("_NS") { name += "#\(id)" }
-        return PickedElement(selector: name, text: text(of: v, depth: 0), frame: v.convert(v.bounds, to: nil))
+        var f = v.convert(v.bounds, to: content); if !content.isFlipped { f.origin.y = content.bounds.height - f.maxY }
+        return PickedElement(selector: name, text: text(of: v, depth: 0), frame: f)
     }
     static func text(of v: NSView, depth: Int) -> String? {
         if v is NSSecureTextField { return nil }
@@ -157,6 +198,7 @@ enum Screenshot {
     static func capture(_ window: NSWindow?) -> Data? {
         guard let view = window?.contentView, view.bounds.width > 0, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
         view.cacheDisplay(in: view.bounds, to: rep)
+        Marker.points = view.bounds.size
         let img = NSImage(size: view.bounds.size)
         img.addRepresentation(rep)
         let masked = NSImage(size: view.bounds.size)

@@ -6,7 +6,18 @@ import AppKit
 #endif
 
 /// What the user pointed at: a description of the view, its text, and where it was on the screen.
-struct PickedElement { let selector: String; let text: String?; let frame: CGRect }
+struct PickedElement: Equatable {
+    /// The view's class, for whoever fixes it. Never shown to the person reporting.
+    let selector: String
+    let text: String?
+    /// In points from the window's top left, the same as the screenshot.
+    let frame: CGRect
+    /// The words on it, short enough for the sheet.
+    var label: String? {
+        guard let t = text?.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces), !t.isEmpty else { return nil }
+        return t.count > 40 ? t.prefix(38).trimmingCharacters(in: .whitespaces) + "…" : t
+    }
+}
 
 enum Device {
     static var platform: String {
@@ -63,7 +74,7 @@ enum Sender {
                   let v = latest["version"] as? String, isOlder(Ouch.version, than: v) else { return }
             let urgent = (latest["urgent"] as? Bool) == true
             DispatchQueue.main.async {
-                Ouch.updateAvailable = "\(v)\(urgent ? " (important)" : "") · \(latest["notes"] as? String ?? "")"
+                Ouch.updateAvailable = "\(v)\(urgent ? " (important)" : ""). \(latest["notes"] as? String ?? "")"
                 NotificationCenter.default.post(name: Ouch.statusDidChange, object: nil)
             }
             print("[Ouch] \(urgent ? "Important update" : "Update available"): Ouch \(v) (this app has \(Ouch.version)). \(latest["notes"] as? String ?? "") \(latest["upgrade"] as? String ?? "")")
