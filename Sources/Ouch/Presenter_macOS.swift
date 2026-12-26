@@ -47,6 +47,8 @@ enum Presenter {
         return t
     }
 
+    static func screenTitle() -> String? { currentScreen() }
+
     private static func showFloatingButton() {
         guard button == nil else { return }
         let p = OuchPanel(contentRect: NSRect(x: 0, y: 0, width: 104, height: 34), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)

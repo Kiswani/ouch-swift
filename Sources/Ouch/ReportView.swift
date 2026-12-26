@@ -125,7 +125,7 @@ struct ReportView: View {
     }
 
     private var place: String {
-        if let s = Ouch.screenName ?? Presenter.currentScreen(), !s.isEmpty { return "On \(s)" }
+        if let s = Ouch.screenName ?? Presenter.screenTitle(), !s.isEmpty, s != Device.appName { return "On \(s)" }
         return "In \(Device.appName)"
     }
 

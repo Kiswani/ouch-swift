@@ -110,10 +110,25 @@ enum Presenter {
             break
         }
         guard let v = vc else { return nil }
-        if let t = v.navigationItem.title ?? v.title, !t.isEmpty { return t }
+        if let t = title(in: v) { return t }
         let name = String(describing: type(of: v)).components(separatedBy: "<").first ?? ""
-        if name.hasPrefix("UIHosting") || name.hasPrefix("_") { return nil }
+        if name.contains("Hosting") || name.hasPrefix("_") { return nil } // SwiftUI's own wrappers say nothing about the screen
         return name.replacingOccurrences(of: "ViewController", with: "").replacingOccurrences(of: "Controller", with: "")
+    }
+    /// The screen's name as the person sees it, or nil. Never a class name.
+    static func screenTitle() -> String? {
+        var vc = appWindow()?.rootViewController
+        while let p = vc?.presentedViewController, !(p is UIAlertController) { vc = p }
+        return vc.flatMap { title(in: $0) }
+    }
+    /// SwiftUI keeps its navigation bars in child controllers, so look inside, front to back.
+    private static func title(in v: UIViewController, depth: Int = 0) -> String? {
+        if let n = v as? UINavigationController, let top = n.topViewController { return title(in: top, depth: depth + 1) }
+        if let t = v as? UITabBarController, let s = t.selectedViewController { return title(in: s, depth: depth + 1) }
+        if let t = v.navigationItem.title ?? v.title, !t.trimmingCharacters(in: .whitespaces).isEmpty { return t }
+        guard depth < 6 else { return nil }
+        for c in v.children.reversed() where c.viewIfLoaded?.window != nil && c.view.alpha > 0.01 && !c.view.isHidden { if let t = title(in: c, depth: depth + 1) { return t } }
+        return nil
     }
 
     static func showReport() {
